@@ -1,0 +1,25 @@
+name: Feature request
+description: Suggest a focused improvement that solves a user problem
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Include simpler or privacy-preserving options.
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: How could we verify it works?

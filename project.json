@@ -1,0 +1,56 @@
+{
+  "name": "json-doctor",
+  "title": "JSON Doctor",
+  "category": "Developer Tools",
+  "tagline": "Format, validate, and understand why a JSON document is broken.",
+  "description": "A fast local JSON formatter and validator that explains syntax errors with line and column locations.",
+  "problem": "Developers frequently receive invalid or minified JSON and need to find a missing comma, quote, bracket, or malformed value quickly.",
+  "idea": "Provide format, minify, validate, copy, and download actions with clear parser feedback and no upload requirement.",
+  "users": [
+    "Frontend and backend developers",
+    "Students learning APIs",
+    "QA engineers debugging payloads"
+  ],
+  "features": [
+    "Format and minify JSON.",
+    "Validate syntax and show useful error locations.",
+    "Copy or download formatted output.",
+    "Support large inputs without freezing the page.",
+    "Keep all input local in the browser."
+  ],
+  "stack": [
+    "TypeScript + React + Vite — interface",
+    "Native JSON.parse/stringify — core parsing",
+    "Web Workers — large payload processing",
+    "Monaco Editor or CodeMirror — optional editor",
+    "Vitest + Playwright — parser and UI tests"
+  ],
+  "privacy": "Never upload JSON by default. Avoid logging input values, since payloads may contain API responses or customer data.",
+  "milestones": [
+    "Format, minify, and validate",
+    "Line/column error feedback and editor improvements",
+    "JSON diff, JSONPath exploration, and large-file performance"
+  ],
+  "first_issues": [
+    "Build format/minify actions with error display",
+    "Add a Web Worker for large payloads",
+    "Create tests for malformed JSON examples"
+  ],
+  "topics": [
+    "json",
+    "developer-tools",
+    "formatter",
+    "typescript",
+    "open-source"
+  ],
+  "language": "TypeScript",
+  "setup": "Node.js 20+ and npm",
+  "commands": "npm install\nnpm run dev\nnpm test",
+  "structure": [
+    "src/parser/ — JSON operations",
+    "src/editor/ — input editor",
+    "src/workers/ — background processing",
+    "tests/ — parser fixtures",
+    "docs/ — UX and performance notes"
+  ]
+}
