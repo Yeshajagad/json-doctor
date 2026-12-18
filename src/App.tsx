@@ -58,6 +58,20 @@ export function App() {
     }
   };
 
+  const handleFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setInput(reader.result);
+        setOutput("");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
   const handleCopy = async () => {
     const textToCopy = output || (validation.valid ? input : "");
     if (!textToCopy) return;
@@ -78,20 +92,6 @@ export function App() {
     a.download = "formatted.json";
     a.click();
     URL.revokeObjectURL(url);
-  };
-
-  const handleFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setInput(reader.result);
-        setOutput("");
-      }
-    };
-    reader.readAsText(file);
-    e.target.value = "";
   };
 
   return (
