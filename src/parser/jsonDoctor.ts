@@ -111,28 +111,30 @@ function parseErrorLocation(text: string, message: string): { line: number; colu
   return { line, column, offset };
 }
 
-function countKeysAndDepth(value: unknown, depth = 0): { keys: number; maxDepth: number } {
-  if (value === null || typeof value !== 'object') {
-    return { keys: 0, maxDepth: depth };
-  }
-  if (Array.isArray(value)) {
-    let keys = 0;
-    let maxDepth = depth;
-    for (const item of value) {
-      const sub = countKeysAndDepth(item, depth + 1);
-      keys += sub.keys;
-      if (sub.maxDepth > maxDepth) maxDepth = sub.maxDepth;
+function countKeysAndDepth(value: unknown): { keys: number; maxDepth: number } {
+  let keys = 0;
+  let maxDepth = 0;
+  const pending: Array<{ value: unknown; depth: number }> = [{ value, depth: 0 }];
+
+  while (pending.length > 0) {
+    const current = pending.pop()!;
+    maxDepth = Math.max(maxDepth, current.depth);
+    if (current.value === null || typeof current.value !== 'object') continue;
+
+    if (Array.isArray(current.value)) {
+      for (let i = current.value.length - 1; i >= 0; i--) {
+        pending.push({ value: current.value[i], depth: current.depth + 1 });
+      }
+      continue;
     }
-    return { keys, maxDepth };
+
+    const entries = Object.entries(current.value as Record<string, unknown>);
+    keys += entries.length;
+    for (let i = entries.length - 1; i >= 0; i--) {
+      pending.push({ value: entries[i][1], depth: current.depth + 1 });
+    }
   }
-  const entries = Object.entries(value as Record<string, unknown>);
-  let keys = entries.length;
-  let maxDepth = depth;
-  for (const [, v] of entries) {
-    const sub = countKeysAndDepth(v, depth + 1);
-    keys += sub.keys;
-    if (sub.maxDepth > maxDepth) maxDepth = sub.maxDepth;
-  }
+
   return { keys, maxDepth };
 }
 
@@ -157,7 +159,11 @@ export function sortObjectKeys(value: unknown): unknown {
   return value;
 }
 
-export function validateJson(input: string): ValidationResult {
+type AnalyzedJson =
+  | { valid: true; value: unknown; minified: string; stats: JsonStats }
+  | { valid: false; error: JsonErrorDetail };
+
+function analyzeJson(input: string): AnalyzedJson {
   if (!input.trim()) {
     return {
       valid: false,
@@ -172,25 +178,9 @@ export function validateJson(input: string): ValidationResult {
     };
   }
 
+  let value: unknown;
   try {
-    const value = JSON.parse(input);
-    const minified = JSON.stringify(value);
-    const rawBytes = new TextEncoder().encode(input).length;
-    const minifiedBytes = new TextEncoder().encode(minified).length;
-    const savingsPercent = rawBytes > 0 ? Math.max(0, Math.round(((rawBytes - minifiedBytes) / rawBytes) * 100)) : 0;
-    const { keys, maxDepth } = countKeysAndDepth(value);
-    return {
-      valid: true,
-      value,
-      stats: {
-        rawBytes,
-        minifiedBytes,
-        savingsPercent,
-        keys,
-        maxDepth,
-        rootType: getRootType(value),
-      },
-    };
+    value = JSON.parse(input);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Invalid JSON';
     const { line, column, offset } = parseErrorLocation(input, message);
@@ -206,6 +196,48 @@ export function validateJson(input: string): ValidationResult {
       },
     };
   }
+
+  try {
+    const minified = JSON.stringify(value);
+    if (typeof minified !== 'string') throw new Error('JSON serialization did not produce output.');
+    const rawBytes = new TextEncoder().encode(input).length;
+    const minifiedBytes = new TextEncoder().encode(minified).length;
+    const savingsPercent = rawBytes > 0 ? Math.max(0, Math.round(((rawBytes - minifiedBytes) / rawBytes) * 100)) : 0;
+    const { keys, maxDepth } = countKeysAndDepth(value);
+    return {
+      valid: true,
+      value,
+      minified,
+      stats: {
+        rawBytes,
+        minifiedBytes,
+        savingsPercent,
+        keys,
+        maxDepth,
+        rootType: getRootType(value),
+      },
+    };
+  } catch (err) {
+    const message = err instanceof Error ? `Unable to process JSON safely: ${err.message}` : 'Unable to process JSON safely.';
+    const { line, column, offset } = parseErrorLocation(input, message);
+    return {
+      valid: false,
+      error: {
+        message,
+        line,
+        column,
+        offset,
+        hint: inferHint(input, offset, message),
+        snippet: buildSnippet(input, line, column),
+      },
+    };
+  }
+}
+
+export function validateJson(input: string): ValidationResult {
+  const result = analyzeJson(input);
+  if (!result.valid) return result;
+  return { valid: true, value: result.value, stats: result.stats };
 }
 
 export function formatJson(input: string, options: FormatOptions = { indent: 2, sortKeys: false }): { ok: true; output: string; stats: JsonStats } | { ok: false; error: JsonErrorDetail } {
@@ -223,13 +255,13 @@ export function formatJson(input: string, options: FormatOptions = { indent: 2, 
 }
 
 export function minifyJson(input: string): { ok: true; output: string; stats: JsonStats } | { ok: false; error: JsonErrorDetail } {
-  const result = validateJson(input);
+  const result = analyzeJson(input);
   if (!result.valid) {
     return { ok: false, error: result.error };
   }
   return {
     ok: true,
-    output: JSON.stringify(result.value),
+    output: result.minified,
     stats: result.stats,
   };
 }
