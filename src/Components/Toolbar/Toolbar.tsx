@@ -1,4 +1,4 @@
-import { useRef, type ChangeEvent } from "react";
+import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import {
   Copy,
   Download,
@@ -43,6 +43,45 @@ export function Toolbar({
   brokenSample,
 }: ToolbarProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const [fileName, setFileName] = useState("");
+
+  const handleDragOver = (event: DragEvent) => {
+    event.preventDefault();
+    setDragging(true);
+  };
+
+  const handleDragLeave = () => {
+    setDragging(false);
+  };
+
+  const handleDrop = (event: DragEvent) => {
+    event.preventDefault();
+    setDragging(false);
+
+    const file = event.dataTransfer.files[0];
+    if (!file || !fileInputRef.current) return;
+
+    setFileName(file.name);
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    fileInputRef.current.files = transfer.files;
+    onFileUpload({
+      target: fileInputRef.current,
+      currentTarget: fileInputRef.current,
+    } as ChangeEvent<HTMLInputElement>);
+  };
+
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) setFileName(file.name);
+    onFileUpload(event);
+  };
+
+  const clearAll = () => {
+    setFileName("");
+    onClear();
+  };
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 rounded-xl p-3">
@@ -99,14 +138,20 @@ export function Toolbar({
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onClick={() => onLoadSample(validSample)}
+          onClick={() => {
+            setFileName("");
+            onLoadSample(validSample);
+          }}
           className="px-2.5 py-1.5 rounded-md text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 transition cursor-pointer"
         >
           Valid Sample
         </button>
         <button
           type="button"
-          onClick={() => onLoadSample(brokenSample)}
+          onClick={() => {
+            setFileName("");
+            onLoadSample(brokenSample);
+          }}
           className="px-2.5 py-1.5 rounded-md text-xs bg-slate-800 hover:bg-slate-700 text-amber-300 transition cursor-pointer"
         >
           Broken Sample
@@ -115,17 +160,27 @@ export function Toolbar({
           ref={fileInputRef}
           type="file"
           accept=".json,application/json,text/plain"
-          onChange={onFileUpload}
+          onChange={handleFileChange}
           className="hidden"
           aria-label="Upload JSON file"
         />
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer"
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          className={`inline-flex max-w-[210px] items-center gap-2 px-3.5 py-2 rounded-lg border transition cursor-pointer ${
+            dragging
+              ? "border-emerald-500 bg-emerald-600/10"
+              : "border-slate-700 bg-slate-800 hover:bg-slate-700"
+          }`}
+          title="Choose or drop a JSON file"
         >
-          <Upload className="w-3.5 h-3.5" />
-          Upload
+          <Upload className="w-4 h-4 shrink-0 text-emerald-400" />
+          <span className="truncate text-xs text-slate-200">
+            {fileName || "Choose or drop JSON"}
+          </span>
         </button>
         <button
           type="button"
@@ -145,7 +200,7 @@ export function Toolbar({
         </button>
         <button
           type="button"
-          onClick={onClear}
+          onClick={clearAll}
           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs bg-slate-800 hover:bg-rose-900/50 text-slate-300 hover:text-rose-200 transition cursor-pointer"
         >
           <Trash2 className="w-3.5 h-3.5" />

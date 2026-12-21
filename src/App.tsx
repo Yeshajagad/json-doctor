@@ -38,6 +38,7 @@ export function App() {
   const [indent, setIndent] = useState<FormatOptions["indent"]>(2);
   const [sortKeys, setSortKeys] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
+  const [uploadedFileName, setUploadedFileName] = useState<string>("");
   const validation = useMemo(() => validateJson(input), [input]);
 
   const handleFormat = () => {
@@ -66,6 +67,7 @@ export function App() {
       if (typeof reader.result === "string") {
         setInput(reader.result);
         setOutput("");
+        setUploadedFileName(file.name);
       }
     };
     reader.readAsText(file);
@@ -88,9 +90,12 @@ export function App() {
     });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
+    const baseName = uploadedFileName.replace(/\.json$/i, "") || "formatted";
     a.href = url;
-    a.download = "formatted.json";
+    a.download = `${baseName}${output ? "-formatted" : ""}.json`;
+    document.body.appendChild(a);
     a.click();
+    a.remove();
     URL.revokeObjectURL(url);
   };
 
@@ -109,6 +114,7 @@ export function App() {
           onIndentChange={setIndent}
           onSortKeysChange={setSortKeys}
           onLoadSample={(sample) => {
+            setUploadedFileName("");
             setInput(sample);
             setOutput("");
           }}
@@ -116,6 +122,7 @@ export function App() {
           onCopy={handleCopy}
           onDownload={handleDownload}
           onClear={() => {
+            setUploadedFileName("");
             setInput("");
             setOutput("");
           }}
