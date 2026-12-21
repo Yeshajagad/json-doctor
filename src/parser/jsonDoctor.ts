@@ -14,6 +14,16 @@ export interface JsonStats {
   keys: number;
   maxDepth: number;
   rootType: string;
+  totalValues: number;
+  objectCount: number;
+  arrayCount: number;
+  stringCount: number;
+  numberCount: number;
+  booleanCount: number;
+  nullCount: number;
+  maxArrayLength: number;
+  maxObjectSize: number;
+  emptyContainers: number;
 }
 
 export type ValidationResult =
@@ -122,27 +132,89 @@ function parseErrorLocation(text: string, message: string): Location {
   return { ...offsetToLineCol(text, offset), offset };
 }
 
-function countKeysAndDepth(value: unknown): { keys: number; maxDepth: number } {
+function getStructuralStats(value: unknown): Pick<
+  JsonStats,
+  | 'keys'
+  | 'maxDepth'
+  | 'totalValues'
+  | 'objectCount'
+  | 'arrayCount'
+  | 'stringCount'
+  | 'numberCount'
+  | 'booleanCount'
+  | 'nullCount'
+  | 'maxArrayLength'
+  | 'maxObjectSize'
+  | 'emptyContainers'
+> {
   let keys = 0;
   let maxDepth = 0;
+  let totalValues = 0;
+  let objectCount = 0;
+  let arrayCount = 0;
+  let stringCount = 0;
+  let numberCount = 0;
+  let booleanCount = 0;
+  let nullCount = 0;
+  let maxArrayLength = 0;
+  let maxObjectSize = 0;
+  let emptyContainers = 0;
   const stack: Array<{ value: unknown; depth: number }> = [{ value, depth: 0 }];
   while (stack.length > 0) {
     const current = stack.pop()!;
     maxDepth = Math.max(maxDepth, current.depth);
-    if (current.value === null || typeof current.value !== 'object') continue;
+    totalValues++;
+
+    if (current.value === null) {
+      nullCount++;
+      continue;
+    }
+    if (typeof current.value === 'string') {
+      stringCount++;
+      continue;
+    }
+    if (typeof current.value === 'number') {
+      numberCount++;
+      continue;
+    }
+    if (typeof current.value === 'boolean') {
+      booleanCount++;
+      continue;
+    }
+    if (typeof current.value !== 'object') continue;
+
     if (Array.isArray(current.value)) {
+      arrayCount++;
+      maxArrayLength = Math.max(maxArrayLength, current.value.length);
+      if (current.value.length === 0) emptyContainers++;
       for (let i = current.value.length - 1; i >= 0; i--) {
         stack.push({ value: current.value[i], depth: current.depth + 1 });
       }
       continue;
     }
     const entries = Object.entries(current.value as Record<string, unknown>);
+    objectCount++;
     keys += entries.length;
+    maxObjectSize = Math.max(maxObjectSize, entries.length);
+    if (entries.length === 0) emptyContainers++;
     for (let i = entries.length - 1; i >= 0; i--) {
       stack.push({ value: entries[i][1], depth: current.depth + 1 });
     }
   }
-  return { keys, maxDepth };
+  return {
+    keys,
+    maxDepth,
+    totalValues,
+    objectCount,
+    arrayCount,
+    stringCount,
+    numberCount,
+    booleanCount,
+    nullCount,
+    maxArrayLength,
+    maxObjectSize,
+    emptyContainers,
+  };
 }
 
 function getRootType(value: unknown): string {
@@ -240,11 +312,11 @@ export function validateJson(input: string): ValidationResult {
     const rawBytes = new TextEncoder().encode(input).length;
     const minifiedBytes = new TextEncoder().encode(minified).length;
     const savingsPercent = rawBytes > 0 ? Math.max(0, Math.round(((rawBytes - minifiedBytes) / rawBytes) * 100)) : 0;
-    const { keys, maxDepth } = countKeysAndDepth(value);
+    const structuralStats = getStructuralStats(value);
     return {
       valid: true,
       value,
-      stats: { rawBytes, minifiedBytes, savingsPercent, keys, maxDepth, rootType: getRootType(value) },
+      stats: { rawBytes, minifiedBytes, savingsPercent, rootType: getRootType(value), ...structuralStats },
     };
   } catch (err) {
     const message = err instanceof Error ? `Unable to process JSON safely: ${err.message}` : 'Unable to process JSON safely.';
