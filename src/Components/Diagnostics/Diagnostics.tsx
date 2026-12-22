@@ -57,23 +57,67 @@ export function Diagnostics({ validation }: DiagnosticsProps) {
   }
 
   return (
-    <div className="bg-rose-950/40 border border-rose-800/60 rounded-xl p-4 flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2 text-rose-300 font-medium text-sm">
-        <AlertTriangle className="w-4 h-4 shrink-0" />
-        <span>
-          Syntax Error at Line {validation.error.line}, Column{" "}
-          {validation.error.column}
-        </span>
-        <span className="text-xs text-rose-400/90 font-normal">
-          ({validation.error.message})
-        </span>
+    <section
+      aria-label="JSON error diagnostics"
+      aria-live="polite"
+      className="overflow-hidden rounded-xl border border-rose-800/60 bg-slate-900 shadow-lg shadow-black/10"
+      role="alert"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rose-900/50 bg-rose-950/40 px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-rose-500/10 text-rose-300 ring-1 ring-inset ring-rose-400/20">
+            <AlertTriangle aria-hidden="true" className="h-4 w-4" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold text-rose-100">
+              JSON needs attention
+            </h2>
+            <p className="mt-0.5 break-words text-xs text-rose-300/80">
+              {validation.error.message}
+            </p>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5 rounded-lg border border-rose-800/60 bg-slate-950/60 px-2.5 py-1.5 font-mono text-xs text-rose-200">
+          <span className="text-rose-400">Ln</span>
+          <strong>{validation.error.line}</strong>
+          <span className="mx-0.5 text-rose-700">:</span>
+          <span className="text-rose-400">Col</span>
+          <strong>{validation.error.column}</strong>
+        </div>
       </div>
-      <p className="text-xs text-amber-200/90">Hint: {validation.error.hint}</p>
-      {validation.error.snippet && (
-        <pre className="mt-1 bg-slate-950/90 border border-rose-900/50 rounded-lg p-3 text-xs font-mono text-rose-200 overflow-x-auto">
-          {validation.error.snippet}
-        </pre>
-      )}
-    </div>
+
+      <div className="grid gap-3 p-4 md:grid-cols-[minmax(0,1.4fr)_minmax(220px,1fr)]">
+        {validation.error.snippet ? (
+          <div className="min-w-0 overflow-hidden rounded-lg border border-slate-700/80 bg-slate-950">
+            <div className="flex items-center justify-between border-b border-slate-800 px-3 py-2">
+              <span className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
+                Error location
+              </span>
+              <span className="text-[11px] text-slate-500">
+                Line {validation.error.line}
+              </span>
+            </div>
+            <pre className="max-h-40 overflow-auto p-3 font-mono text-xs leading-5 text-rose-100">
+              <code>{validation.error.snippet}</code>
+            </pre>
+          </div>
+        ) : null}
+
+        <div className="flex flex-col justify-center rounded-lg border border-amber-800/40 bg-amber-950/20 p-3.5">
+          <div className="mb-1.5 flex items-center gap-2">
+            <Info
+              aria-hidden="true"
+              className="h-4 w-4 shrink-0 text-amber-300"
+            />
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-amber-200">
+              Suggested fix
+            </h3>
+          </div>
+          <p className="text-sm leading-relaxed text-amber-100/90">
+            {validation.error.hint}
+          </p>
+        </div>
+      </div>
+    </section>
   );
 }
