@@ -22,23 +22,33 @@ export function Diagnostics({ validation }: DiagnosticsProps) {
             · {validation.stats.rootType}
           </span>
         </div>
-        <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300">
-          <span>
-            Raw: <strong>{formatBytes(validation.stats.rawBytes)}</strong>
-          </span>
-          <span>
-            Minified:{" "}
-            <strong>{formatBytes(validation.stats.minifiedBytes)}</strong>
-          </span>
-          <span>
-            Savings: <strong>{validation.stats.savingsPercent}%</strong>
-          </span>
-          <span>
-            Keys: <strong>{validation.stats.keys}</strong>
-          </span>
-          <span>
-            Depth: <strong>{validation.stats.maxDepth}</strong>
-          </span>
+        <div className="w-full flex flex-col gap-3 text-xs text-slate-300">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span>
+              Raw: <strong>{formatBytes(validation.stats.rawBytes)}</strong>
+            </span>
+            <span>
+              Minified:{" "}
+              <strong>{formatBytes(validation.stats.minifiedBytes)}</strong>
+            </span>
+            <span>
+              Savings: <strong>{validation.stats.savingsPercent}%</strong>
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-4 gap-y-2">
+            <span>Keys: <strong>{validation.stats.keys}</strong></span>
+            <span>Depth: <strong>{validation.stats.maxDepth}</strong></span>
+            <span>Values: <strong>{validation.stats.totalValues}</strong></span>
+            <span>Objects: <strong>{validation.stats.objectCount}</strong></span>
+            <span>Arrays: <strong>{validation.stats.arrayCount}</strong></span>
+            <span>Strings: <strong>{validation.stats.stringCount}</strong></span>
+            <span>Numbers: <strong>{validation.stats.numberCount}</strong></span>
+            <span>Booleans: <strong>{validation.stats.booleanCount}</strong></span>
+            <span>Nulls: <strong>{validation.stats.nullCount}</strong></span>
+            <span>Max array length: <strong>{validation.stats.maxArrayLength}</strong></span>
+            <span>Max object size: <strong>{validation.stats.maxObjectSize}</strong></span>
+            <span>Empty containers: <strong>{validation.stats.emptyContainers}</strong></span>
+          </div>
         </div>
       </div>
     );

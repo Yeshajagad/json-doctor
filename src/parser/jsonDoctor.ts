@@ -228,34 +228,6 @@ function parseErrorLocation(
   return { ...offsetToLineCol(text, offset), offset };
 }
 
-<<<<<<< HEAD
-function countKeysAndDepth(
-  value: unknown,
-  depth = 0,
-): { keys: number; maxDepth: number } {
-  if (value === null || typeof value !== "object") {
-    return { keys: 0, maxDepth: depth };
-  }
-  if (Array.isArray(value)) {
-    let keys = 0;
-    let maxDepth = depth;
-    for (const item of value) {
-      const sub = countKeysAndDepth(item, depth + 1);
-      keys += sub.keys;
-      if (sub.maxDepth > maxDepth) maxDepth = sub.maxDepth;
-    }
-    return { keys, maxDepth };
-  }
-  const entries = Object.entries(value as Record<string, unknown>);
-  let keys = entries.length;
-  let maxDepth = depth;
-  for (const [, v] of entries) {
-    const sub = countKeysAndDepth(v, depth + 1);
-    if (sub.maxDepth > maxDepth) maxDepth = sub.maxDepth;
-  }
-
-  return { keys, maxDepth };
-=======
 function getStructuralStats(value: unknown): Pick<
   JsonStats,
   | 'keys'
@@ -339,7 +311,6 @@ function getStructuralStats(value: unknown): Pick<
     maxObjectSize,
     emptyContainers,
   };
->>>>>>> 1561ef6ea1da75a325029fb840ebfdff23a16628
 }
 
 function getRootType(value: unknown): string {
@@ -429,36 +400,22 @@ function analyzeJson(input: string): AnalyzedJson {
       throw new Error("JSON serialization did not produce output.");
     const rawBytes = new TextEncoder().encode(input).length;
     const minifiedBytes = new TextEncoder().encode(minified).length;
-<<<<<<< HEAD
     const savingsPercent =
       rawBytes > 0
         ? Math.max(0, Math.round(((rawBytes - minifiedBytes) / rawBytes) * 100))
         : 0;
-    const { keys, maxDepth } = countKeysAndDepth(value);
-    return {
-      valid: true,
-      value,
-<<<<<<< HEAD
-      stats: {
-        rawBytes,
-        minifiedBytes,
-        savingsPercent,
-        keys,
-        maxDepth,
-        rootType: getRootType(value),
-      },
-=======
-      minified,
-      stats: { rawBytes, minifiedBytes, savingsPercent, keys, maxDepth, rootType: getRootType(value) },
->>>>>>> 05bdc4352e26891081208d46fd60b83911d6b28b
-=======
-    const savingsPercent = rawBytes > 0 ? Math.max(0, Math.round(((rawBytes - minifiedBytes) / rawBytes) * 100)) : 0;
     const structuralStats = getStructuralStats(value);
     return {
       valid: true,
       value,
-      stats: { rawBytes, minifiedBytes, savingsPercent, rootType: getRootType(value), ...structuralStats },
->>>>>>> 1561ef6ea1da75a325029fb840ebfdff23a16628
+      minified,
+      stats: {
+        rawBytes,
+        minifiedBytes,
+        savingsPercent,
+        rootType: getRootType(value),
+        ...structuralStats,
+      },
     };
   } catch (err) {
     const message =
@@ -469,22 +426,18 @@ function analyzeJson(input: string): AnalyzedJson {
   }
 }
 
-<<<<<<< HEAD
-export function formatJson(
-  input: string,
-  options: FormatOptions = { indent: 2, sortKeys: false },
-):
-  | { ok: true; output: string; stats: JsonStats }
-  | { ok: false; error: JsonErrorDetail } {
-=======
 export function validateJson(input: string): ValidationResult {
   const result = analyzeJson(input);
   if (!result.valid) return result;
   return { valid: true, value: result.value, stats: result.stats };
 }
 
-export function formatJson(input: string, options: FormatOptions = { indent: 2, sortKeys: false }): { ok: true; output: string; stats: JsonStats } | { ok: false; error: JsonErrorDetail } {
->>>>>>> 05bdc4352e26891081208d46fd60b83911d6b28b
+export function formatJson(
+  input: string,
+  options: FormatOptions = { indent: 2, sortKeys: false },
+):
+  | { ok: true; output: string; stats: JsonStats }
+  | { ok: false; error: JsonErrorDetail } {
   const result = validateJson(input);
   if (!result.valid) return { ok: false, error: result.error };
   try {
@@ -505,30 +458,12 @@ export function formatJson(input: string, options: FormatOptions = { indent: 2, 
   }
 }
 
-<<<<<<< HEAD
 export function minifyJson(
   input: string,
 ):
   | { ok: true; output: string; stats: JsonStats }
   | { ok: false; error: JsonErrorDetail } {
-  const result = validateJson(input);
-  if (!result.valid) return { ok: false, error: result.error };
-  try {
-    const output = JSON.stringify(result.value);
-    if (typeof output !== "string")
-      throw new Error("JSON serialization did not produce output.");
-    return { ok: true, output, stats: result.stats };
-  } catch (err) {
-    const message =
-      err instanceof Error
-        ? `Unable to minify JSON safely: ${err.message}`
-        : "Unable to minify JSON safely.";
-    return { ok: false, error: controlledFailure(input, message) };
-  }
-=======
-export function minifyJson(input: string): { ok: true; output: string; stats: JsonStats } | { ok: false; error: JsonErrorDetail } {
   const result = analyzeJson(input);
   if (!result.valid) return { ok: false, error: result.error };
   return { ok: true, output: result.minified, stats: result.stats };
->>>>>>> 05bdc4352e26891081208d46fd60b83911d6b28b
 }
