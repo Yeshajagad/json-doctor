@@ -41,6 +41,31 @@ interface Location {
   offset: number;
 }
 
+type DiagnosticCategory =
+  | "unexpected-end"
+  | "trailing-comma"
+  | "duplicate-comma"
+  | "unquoted-property"
+  | "missing-colon"
+  | "missing-comma"
+  | "mismatched-closer"
+  | "extra-content"
+  | "invalid-number-literal"
+  | "invalid-string"
+  | "unknown";
+
+type LocationSource =
+  | "parser-offset"
+  | "parser-line-column"
+  | "fallback-detected"
+  | "eof-fallback";
+
+interface DiagnosticLocation {
+  location: Location;
+  source: LocationSource;
+  category: DiagnosticCategory;
+}
+
 function offsetToLineCol(
   text: string,
   offset: number,
@@ -99,7 +124,9 @@ function buildSnippet(text: string, line: number, column: number): string {
   const output: string[] = [];
 
   for (let i = start; i <= end; i++) {
-    output.push(`${String(i + 1).padStart(4, " ")} | ${lines[i]}`);
+    // Tabs count as one logical column, so render them as one cell here too.
+    const displayLine = lines[i].replace(/\t/g, " ");
+    output.push(`${String(i + 1).padStart(4, " ")} | ${displayLine}`);
     if (i + 1 === line) {
       output.push(`     | ${" ".repeat(Math.max(0, column - 1))}^`);
     }
@@ -108,52 +135,96 @@ function buildSnippet(text: string, line: number, column: number): string {
   return output.join("\n");
 }
 
-function inferHint(text: string, offset: number, rawMessage: string): string {
-  const char = text[offset] ?? "";
-  const before = text.slice(Math.max(0, offset - 40), offset).trimEnd();
-  const nextNonWhitespace = text.slice(offset + 1).match(/\S/)?.[0] ?? "";
-  const message = rawMessage.toLowerCase();
-
-  if (char === "'" || before.endsWith("'")) {
-    return "JSON requires double quotes (\") for strings and keys, not single quotes (').";
+function classifyParserError(message: string): DiagnosticCategory {
+  const normalized = message.toLowerCase();
+  if (/unexpected end|end of json|unterminated/.test(normalized)) {
+    return "unexpected-end";
   }
-  if (
-    (char === "," &&
-      (nextNonWhitespace === "}" || nextNonWhitespace === "]")) ||
-    ((char === "}" || char === "]") && before.endsWith(","))
-  ) {
-    return "Trailing comma detected before a closing brace or bracket. Remove the extra comma.";
+  if (/trailing comma/.test(normalized)) return "trailing-comma";
+  if (/unexpected comma|double comma|expected value after comma/.test(normalized)) {
+    return "duplicate-comma";
   }
-  if (char === ",") {
-    return "Unexpected comma. Check for a duplicate comma or a missing value.";
+  if (/property name|quoted property|double-quoted property/.test(normalized)) {
+    return "unquoted-property";
   }
-  if (
-    /property name|quoted property|double-quoted property|expected.*string/.test(
-      message,
-    ) ||
-    /^[a-zA-Z_$]/.test(char)
-  ) {
-    return 'Object property names must be wrapped in double quotes (e.g., "key": value).';
+  if (/expected\s*['"]?:['"]?|expected colon|missing colon/.test(normalized)) {
+    return "missing-colon";
   }
-  if (
-    /unexpected end|end of json|unterminated/.test(message) ||
-    offset >= text.length
-  ) {
-    return 'The JSON ended unexpectedly. Check for a missing closing brace "}" or bracket "]".';
+  if (/expected\s*['"]?,['"]?|expected comma|missing comma/.test(normalized)) {
+    return "missing-comma";
   }
-  if (
-    before.length > 0 &&
-    !before.endsWith(",") &&
-    !before.endsWith("{") &&
-    !before.endsWith("[") &&
-    !before.endsWith(":")
-  ) {
-    return 'You may be missing a comma "," between properties or array elements.';
+  if (/unexpected.*(?:closing|brace|bracket)|mismatched.*(?:brace|bracket)/.test(normalized)) {
+    return "mismatched-closer";
   }
-  return "Check the syntax around the highlighted line and column.";
+  if (/after the top-level value|after.*json value|unexpected non-whitespace/.test(normalized)) {
+    return "extra-content";
+  }
+  if (/number|literal|digit/.test(normalized) && /expected|invalid|unexpected/.test(normalized)) {
+    return "invalid-number-literal";
+  }
+  if (/escape|escaped character|control character|invalid string/.test(normalized)) {
+    return "invalid-string";
+  }
+  return "unknown";
 }
 
-function findCommonSyntaxError(text: string): number | undefined {
+function getNormalizedMessage(category: DiagnosticCategory): string {
+  switch (category) {
+    case "unexpected-end":
+      return "Unexpected end of JSON input.";
+    case "trailing-comma":
+      return "Trailing comma is not allowed in JSON.";
+    case "duplicate-comma":
+      return "Unexpected comma or missing value in JSON.";
+    case "unquoted-property":
+      return "Object property names must be enclosed in double quotes.";
+    case "missing-colon":
+      return "Expected ':' after an object property name.";
+    case "missing-comma":
+      return "Expected ',' between JSON values or object properties.";
+    case "mismatched-closer":
+      return "Unexpected or mismatched closing delimiter.";
+    case "extra-content":
+      return "Unexpected content after the top-level JSON value.";
+    case "invalid-number-literal":
+      return "Invalid JSON number or literal.";
+    case "invalid-string":
+      return "Invalid escape sequence or unescaped control character in a JSON string.";
+    default:
+      return "Invalid JSON syntax.";
+  }
+}
+
+function inferHint(category: DiagnosticCategory): string {
+  switch (category) {
+    case "unexpected-end":
+      return 'The JSON ended unexpectedly. Check for a missing value, quote, brace "}", or bracket "]".';
+    case "trailing-comma":
+      return "Trailing comma detected. Remove the comma before the closing brace or bracket.";
+    case "duplicate-comma":
+      return "Check for an extra comma or a missing value.";
+    case "unquoted-property":
+      return 'Wrap the object property name in double quotes (for example, "key").';
+    case "missing-colon":
+      return "Add a colon after the object property name.";
+    case "missing-comma":
+      return "Add a comma between the JSON values or object properties.";
+    case "mismatched-closer":
+      return "Check that each closing brace or bracket matches its opening delimiter.";
+    case "extra-content":
+      return "A JSON document must contain exactly one top-level value.";
+    case "invalid-number-literal":
+      return "Check that the number or literal follows JSON syntax.";
+    case "invalid-string":
+      return "Use a valid JSON escape sequence, such as \\\\ or \\n.";
+    default:
+      return "Check the JSON syntax around the highlighted line and column.";
+  }
+}
+
+function findCommonSyntaxError(
+  text: string,
+): { offset: number; endOffset: number; category: DiagnosticCategory } | undefined {
   const closers: string[] = [];
   let inString = false;
   let escaped = false;
@@ -186,16 +257,27 @@ function findCommonSyntaxError(text: string): number | undefined {
       let next = i + 1;
       while (/\s/.test(text[next] ?? "") && next < text.length) next++;
 
-      if (char === "," && (text[next] === "}" || text[next] === "]")) {
-        return i;
-      }
       if (char === "," && text[next] === ",") {
-        return next;
+        return { offset: next, endOffset: next, category: "duplicate-comma" };
+      }
+
+      let previous = i - 1;
+      while (previous >= 0 && /\s/.test(text[previous])) previous--;
+      const hasValueBeforeComma =
+        previous >= 0 && !",:[{".includes(text[previous]);
+      if (
+        char === "," &&
+        hasValueBeforeComma &&
+        (text[next] === "}" || text[next] === "]")
+      ) {
+        return { offset: i, endOffset: next, category: "trailing-comma" };
       }
     }
 
     if (char === "}" || char === "]") {
-      if (closers.pop() !== char) return i;
+      if (closers.pop() !== char) {
+        return { offset: i, endOffset: i, category: "mismatched-closer" };
+      }
     }
   }
 
@@ -205,27 +287,80 @@ function findCommonSyntaxError(text: string): number | undefined {
 function parseErrorLocation(
   text: string,
   message: string,
-): { line: number; column: number; offset: number } {
+): DiagnosticLocation {
+  const parserCategory = classifyParserError(message);
+  const syntaxError = findCommonSyntaxError(text);
+  let category = parserCategory;
+
+  const positionMatch = message.match(/position\s+(\d+)/i);
+  if (positionMatch) {
+    const offset = Number(positionMatch[1]);
+    if (Number.isInteger(offset) && offset >= 0 && offset <= text.length) {
+      if (
+        syntaxError &&
+        (parserCategory === "unknown" ||
+          (parserCategory === "unquoted-property" &&
+            syntaxError.category === "trailing-comma" &&
+            offset >= syntaxError.offset &&
+            offset <= syntaxError.endOffset))
+      ) {
+        category = syntaxError.category;
+      }
+      return {
+        location: { ...offsetToLineCol(text, offset), offset },
+        source: "parser-offset",
+        category,
+      };
+    }
+  }
+
   const lineColMatch = message.match(/line\s+(\d+)\s+column\s+(\d+)/i);
   if (lineColMatch) {
     const line = Number(lineColMatch[1]);
     const column = Number(lineColMatch[2]);
-    return { line, column, offset: lineColToOffset(text, line, column) };
+    if (Number.isInteger(line) && line >= 1 && Number.isInteger(column) && column >= 1) {
+      const offset = lineColToOffset(text, line, column);
+      const converted = offsetToLineCol(text, offset);
+      if (converted.line === line && converted.column === column) {
+        if (
+          syntaxError &&
+          (parserCategory === "unknown" ||
+            (parserCategory === "unquoted-property" &&
+              syntaxError.category === "trailing-comma" &&
+              offset >= syntaxError.offset &&
+              offset <= syntaxError.endOffset))
+        ) {
+          category = syntaxError.category;
+        }
+        return {
+          location: { line, column, offset },
+          source: "parser-line-column",
+          category,
+        };
+      }
+    }
   }
-  const posMatch = message.match(/position\s+(\d+)/i);
-  if (posMatch) {
-    const offset = Number(posMatch[1]);
-    const { line, column } = offsetToLineCol(text, offset);
-    return { line, column, offset };
+
+  if (syntaxError) {
+    if (parserCategory === "unknown") {
+      category = syntaxError.category;
+    }
+    return {
+      location: {
+        ...offsetToLineCol(text, syntaxError.offset),
+        offset: syntaxError.offset,
+      },
+      source: "fallback-detected",
+      category,
+    };
   }
-  const anomalyOffset = findCommonSyntaxError(text);
-  if (anomalyOffset !== undefined) {
-    const { line, column } = offsetToLineCol(text, anomalyOffset);
-    return { line, column, offset: anomalyOffset };
-  }
-  // Fallback when the parser message and lightweight scan cannot locate the error.
+
   const offset = text.length;
-  return { ...offsetToLineCol(text, offset), offset };
+  return {
+    location: { ...offsetToLineCol(text, offset), offset },
+    source: "eof-fallback",
+    category,
+  };
 }
 
 function getStructuralStats(value: unknown): Pick<
@@ -341,16 +476,38 @@ export function sortObjectKeys(value: unknown): unknown {
   return value;
 }
 
+function getParserTokenDetail(message: string): string | undefined {
+  const quotedToken = message.match(/unexpected token\s+(['"])(.*?)\1/i);
+  if (quotedToken) return ` Parser detail: unexpected token ${JSON.stringify(quotedToken[2])}.`;
+
+  const bareToken = message.match(
+    /unexpected token\s+(.+?)(?:\s+in JSON|\s+at position|$)/i,
+  );
+  if (!bareToken) return undefined;
+  const token = bareToken[1].trim().replace(/[.,;]$/, "");
+  return token ? ` Parser detail: unexpected token ${JSON.stringify(token)}.` : undefined;
+}
+
 function errorDetail(
   input: string,
-  message: string,
-  location: Location,
+  parserMessage: string,
+  diagnostic: DiagnosticLocation,
 ): JsonErrorDetail {
+  let message = getNormalizedMessage(diagnostic.category);
+  message += getParserTokenDetail(parserMessage) ?? "";
+  if (diagnostic.source === "eof-fallback") {
+    message += " Exact location unavailable; line and column show end of input.";
+  }
+
   return {
     message,
-    ...location,
-    hint: inferHint(input, location.offset, message),
-    snippet: buildSnippet(input, location.line, location.column),
+    ...diagnostic.location,
+    hint: inferHint(diagnostic.category),
+    snippet: buildSnippet(
+      input,
+      diagnostic.location.line,
+      diagnostic.location.column,
+    ),
   };
 }
 
