@@ -242,6 +242,7 @@ function countKeysAndDepth(
     const sub = countKeysAndDepth(v, depth + 1);
     if (sub.maxDepth > maxDepth) maxDepth = sub.maxDepth;
   }
+
   return { keys, maxDepth };
 }
 
@@ -296,7 +297,11 @@ function controlledFailure(input: string, message: string): JsonErrorDetail {
   };
 }
 
-export function validateJson(input: string): ValidationResult {
+type AnalyzedJson =
+  | { valid: true; value: unknown; minified: string; stats: JsonStats }
+  | { valid: false; error: JsonErrorDetail };
+
+function analyzeJson(input: string): AnalyzedJson {
   if (!input.trim()) {
     return {
       valid: false,
@@ -336,6 +341,7 @@ export function validateJson(input: string): ValidationResult {
     return {
       valid: true,
       value,
+<<<<<<< HEAD
       stats: {
         rawBytes,
         minifiedBytes,
@@ -344,6 +350,10 @@ export function validateJson(input: string): ValidationResult {
         maxDepth,
         rootType: getRootType(value),
       },
+=======
+      minified,
+      stats: { rawBytes, minifiedBytes, savingsPercent, keys, maxDepth, rootType: getRootType(value) },
+>>>>>>> 05bdc4352e26891081208d46fd60b83911d6b28b
     };
   } catch (err) {
     const message =
@@ -354,12 +364,22 @@ export function validateJson(input: string): ValidationResult {
   }
 }
 
+<<<<<<< HEAD
 export function formatJson(
   input: string,
   options: FormatOptions = { indent: 2, sortKeys: false },
 ):
   | { ok: true; output: string; stats: JsonStats }
   | { ok: false; error: JsonErrorDetail } {
+=======
+export function validateJson(input: string): ValidationResult {
+  const result = analyzeJson(input);
+  if (!result.valid) return result;
+  return { valid: true, value: result.value, stats: result.stats };
+}
+
+export function formatJson(input: string, options: FormatOptions = { indent: 2, sortKeys: false }): { ok: true; output: string; stats: JsonStats } | { ok: false; error: JsonErrorDetail } {
+>>>>>>> 05bdc4352e26891081208d46fd60b83911d6b28b
   const result = validateJson(input);
   if (!result.valid) return { ok: false, error: result.error };
   try {
@@ -380,6 +400,7 @@ export function formatJson(
   }
 }
 
+<<<<<<< HEAD
 export function minifyJson(
   input: string,
 ):
@@ -399,4 +420,10 @@ export function minifyJson(
         : "Unable to minify JSON safely.";
     return { ok: false, error: controlledFailure(input, message) };
   }
+=======
+export function minifyJson(input: string): { ok: true; output: string; stats: JsonStats } | { ok: false; error: JsonErrorDetail } {
+  const result = analyzeJson(input);
+  if (!result.valid) return { ok: false, error: result.error };
+  return { ok: true, output: result.minified, stats: result.stats };
+>>>>>>> 05bdc4352e26891081208d46fd60b83911d6b28b
 }
